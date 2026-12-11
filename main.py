@@ -4,6 +4,8 @@ import os
 import tensorflow as tf
 tf.config.run_functions_eagerly(False)
 from VaDER.vader import VADER
+from scripts.utils import write_csv
+import timeit
 
 save_path = os.path.join('test_vader', 'vader.ckpt')
 
@@ -43,6 +45,9 @@ for i in np.arange(X_train.shape[2]):
 
 # Note: y_train is used purely for monitoring performance when a ground truth clustering is available.
 # It can be omitted if no ground truth is available.
+# Timed: building and training both models; their model saves are subtracted.
+start_time = timeit.default_timer()
+skipped_time = 0
 vader = VADER(X_train=X_train, W_train=W_train, y_train=y_train, save_path=save_path, n_hidden=[12, 2], k=4,
               learning_rate=1e-3, output_activation=None, recurrent=True, cell_type="LSTM", batch_size=64)
 # pre-train without latent loss
@@ -50,6 +55,9 @@ start = time.time()
 vader.pre_fit(n_epoch=50, verbose=True)
 # train with latent loss
 vader.fit(n_epoch=50, verbose=True)
+timed = timeit.default_timer() - start_time
+skipped_time += vader.skipped_time
+epochs = vader.n_epoch
 end = time.time()
 print("Elapsed: ", end - start)
 
@@ -76,12 +84,19 @@ y_train = y_train[ii]
 # normalize (better for fitting)
 X_train = (X_train - np.mean(X_train)) / np.std(X_train)
 
+start_time = timeit.default_timer()
 vader = VADER(X_train=X_train, y_train=y_train, save_path=save_path, n_hidden=[12, 2], k=2,
               learning_rate=1e-3, output_activation=None, recurrent=False, batch_size=16)
 # pre-train without latent loss
 vader.pre_fit(n_epoch=10, verbose=True)
 # train with latent loss
 vader.fit(n_epoch=50, verbose=True)
+timed += timeit.default_timer() - start_time
+skipped_time += vader.skipped_time
+epochs += vader.n_epoch
+# The accuracy and loss are the second model's after its last epoch.
+write_csv(__file__, epochs, accuracy=float(vader.accuracy[-1]), loss=float(vader.loss[-1]),
+          time=timed - skipped_time)
 # get the clusters
 c = vader.cluster(X_train)
 # get the re-constructions
