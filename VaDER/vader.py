@@ -7,6 +7,7 @@ import warnings
 from sklearn.mixture import GaussianMixture
 import tensorflow_addons as tfa
 import abc
+import timeit
 
 from VaDER.vadermodel import VaderModel, VaderRNN, VaderFFN
 
@@ -186,6 +187,8 @@ class VADER:
         self.n_hidden = n_hidden
         self.seed = seed
         self.n_epoch = 0
+        # Seconds spent saving the model, which the timed driver subtracts.
+        self.skipped_time = 0
         self.n_thread = n_thread
         self.batch_size = batch_size
         self.loss = np.array([])
@@ -230,7 +233,9 @@ class VADER:
         self.n_param = np.sum([np.product([xi for xi in x.shape]) for x in self.model.trainable_variables])
 
         if self.save_path is not None:
+            io_time = timeit.default_timer()
             tf.keras.models.save_model(self.model, self.save_path, save_format="tf")
+            self.skipped_time += timeit.default_timer() - io_time
 
     def fit(self, n_epoch=10, learning_rate=None, verbose=False, exclude_variables=None):
         '''
@@ -283,7 +288,9 @@ class VADER:
             if verbose:
                 self._print_progress(self.model, self.n_epoch)
         if self.save_path is not None:
+            io_time = timeit.default_timer()
             tf.keras.models.save_model(self.model, self.save_path, save_format="tf")
+            self.skipped_time += timeit.default_timer() - io_time
         return 0
 
     def pre_fit(self, n_epoch=10, GMM_initialize=True, learning_rate=None, verbose=False):
