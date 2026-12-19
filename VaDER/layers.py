@@ -13,7 +13,7 @@ class ImputationLayer(tf.keras.layers.Layer):
         super(ImputationLayer, self).__init__()
         self.A = self.add_weight(
             "A", shape=A_init.shape, initializer=tf.constant_initializer(A_init))
-    @tf.function
+    @tf.function(input_signature=[tf.TensorSpec(shape=None, dtype=tf.float32), tf.TensorSpec(shape=None, dtype=tf.float32)])
     def call(self, X, W):
         return X * W + self.A * (1.0 - W)
 
